@@ -91,12 +91,12 @@ export interface SelectedReserveFood {
 }
 
 // The OpenAPI endpoint documents food_id but does not define its response schema.
-// These fields follow the feedback response already consumed by this project.
+// These fields follow the feedback response from the API.
 export interface FoodFeedbackItem {
   id?: number | string;
   rate: number | string;
-  created_day_name: string;
-  created_at_jalali: string;
+  reservation_date_jalali: string;
+  reservation_day_name: string;
   comment: string | null;
 }
 
@@ -106,5 +106,6 @@ export interface FoodFeedbackData {
   feedback_count: number;
   comment_count: number;
   image_url: string | null;
+  today_jalali: string;
   feedbacks: FoodFeedbackItem[];
 }
