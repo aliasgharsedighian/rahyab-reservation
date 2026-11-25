@@ -14,22 +14,8 @@ import { DirectionProvider } from "@/components/ui/direction";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
 import { RatingStars } from "@/components/ui/rating-stars";
-
-interface FeedbackItem {
-  rate: number | string;
-  created_day_name: string;
-  created_at_jalali: string;
-  comment: string;
-}
-
-interface FeedbackData {
-  food_name: string;
-  feedback_rate: number | string;
-  feedback_count: number;
-  comment_count: number;
-  image_url: string;
-  feedbacks: FeedbackItem[];
-}
+import type { FoodFeedbackData } from "../types";
+import { FoodFeedbackGroups } from "./FoodFeedbackGroups";
 
 interface FeedbackModalProps {
   open: boolean;
@@ -38,14 +24,14 @@ interface FeedbackModalProps {
 }
 
 function FeedbackModal({ open, setOpen, foodId }: FeedbackModalProps) {
-  const [data, setData] = useState<FeedbackData | null>(null);
+  const [data, setData] = useState<FoodFeedbackData | null>(null);
   const [loading, setLoading] = useState(false);
 
   const fetchFeedbacks = useCallback(async () => {
     try {
       setLoading(true);
 
-      const { data: json } = await apiClient.get<{ data: FeedbackData }>(
+      const { data: json } = await apiClient.get<{ data: FoodFeedbackData }>(
         `reservation-feedbacks/by-food?food_id=${foodId}`,
       );
 
@@ -106,7 +92,7 @@ function FeedbackModal({ open, setOpen, foodId }: FeedbackModalProps) {
                 </span>
               </div>
               <img
-                src={data.image_url}
+                src={data.image_url ?? undefined}
                 alt={data.food_name}
                 className="w-20 h-20 rounded-lg object-cover"
               />
@@ -115,14 +101,12 @@ function FeedbackModal({ open, setOpen, foodId }: FeedbackModalProps) {
             {/* ✅ لیست نظرات */}
             <DirectionProvider dir="rtl">
               <ScrollArea className="h-auto max-h-[35vh] overflow-auto">
-                <div
-                  className={`space-y-2 ${data?.feedbacks?.length ? "border rounded-lg" : ""} `}
-                >
-                  {data?.feedbacks?.length ? (
-                    data.feedbacks.map((item, index) => (
+                <div className="space-y-3">
+                  {data.feedbacks?.length ? (
+                    <FoodFeedbackGroups data={data} itemsClassName="divide-y rounded-lg border" renderFeedback={(item, index) => (
                       <div
-                        key={index}
-                        className=" p-3 border-b flex flex-col gap-1"
+                        key={item.id ?? index}
+                        className="flex flex-col gap-1 p-3"
                       >
                         <div className="flex justify-between text-sm">
                           <span className="flex items-center gap-2">
@@ -130,7 +114,7 @@ function FeedbackModal({ open, setOpen, foodId }: FeedbackModalProps) {
                             {item.rate}
                           </span>
                           <span className="text-(--secondary-text)">
-                            {item.created_day_name} - {item.created_at_jalali}
+                            {item.reservation_day_name} · <bdi dir="ltr">{item.reservation_date_jalali}</bdi>
                           </span>
                         </div>
 
@@ -138,11 +122,8 @@ function FeedbackModal({ open, setOpen, foodId }: FeedbackModalProps) {
                           {item.comment}
                         </p>
 
-                        {/* <span className="text-xs text-green-600">
-                      {item.status}
-                    </span> */}
                       </div>
-                    ))
+                    )} />
                   ) : (
                     <p>نظری ثبت نشده</p>
                   )}

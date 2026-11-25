@@ -14,6 +14,7 @@ import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle } fr
 import { RatingStars } from "@/components/ui/rating-stars";
 import { Spinner } from "@/components/ui/spinner";
 import type { FoodFeedbackData, SelectedReserveFood } from "../types";
+import { FoodFeedbackGroups } from "./FoodFeedbackGroups";
 import FoodReserveInvoice from "./FoodReserveInvoice";
 import ReserveFoodImage from "./ReserveFoodImage";
 import { hasReservedMainFoodForDay } from "../cartRules";
@@ -118,15 +119,19 @@ function FoodDetailsContent({ selection, isMobile, onViewed, commentVisit }: {
               <p>دریافت نظرات امکان‌پذیر نشد.</p>
               <Button variant="outline" onClick={() => { setFeedback({ status: "loading" }); setAttempt(value => value + 1); }}>تلاش دوباره</Button>
             </div>
-          ) : feedback.data.feedbacks?.length ? feedback.data.feedbacks.map((item, index) => (
-            <article key={item.id ?? index} className="space-y-3 rounded-xl border p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <RatingStars value={item.rate} />
-                <span className="text-xs text-(--secondary-text)">{item.created_day_name} · {item.created_at_jalali}</span>
-              </div>
-              {item.comment ? <p className="whitespace-pre-wrap break-words text-sm leading-7">{item.comment}</p> : null}
-            </article>
-          )) : <p className="rounded-xl border p-4 text-sm text-(--secondary-text)">نظری ثبت نشده است.</p>}
+          ) : feedback.data.feedbacks?.length ? (
+            <FoodFeedbackGroups data={feedback.data} itemsClassName="space-y-3" renderFeedback={(item, index) => (
+              <article key={item.id ?? index} className="space-y-3 rounded-xl border p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <RatingStars value={item.rate} />
+                  <span className="text-xs text-(--secondary-text)">
+                    {item.reservation_day_name} · <bdi dir="ltr">{item.reservation_date_jalali}</bdi>
+                  </span>
+                </div>
+                {item.comment ? <p className="whitespace-pre-wrap break-words text-sm leading-7">{item.comment}</p> : null}
+              </article>
+            )} />
+          ) : <p className="rounded-xl border p-4 text-sm text-(--secondary-text)">نظری ثبت نشده است.</p>}
         </section>
         <p className="text-xs leading-6 text-(--secondary-text)">
           ثبت نظر فقط برای غذاهای رزرو شده توسط شما امکان‌پذیر است. برای ثبت نظر به <Link href="/dashboard/history-reserve?page=1" className="text-blue-600 underline">تاریخچه رزرو</Link> مراجعه کنید.

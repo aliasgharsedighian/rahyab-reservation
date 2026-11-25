@@ -20,6 +20,7 @@ import { toast } from "sonner";
 import { RatingStars } from "@/components/ui/rating-stars";
 import type { ReservationFeedbackResponse } from "../types";
 import type { FoodFeedbackData } from "../../reserve/types";
+import { FoodFeedbackGroups } from "../../reserve/components/FoodFeedbackGroups";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 
@@ -315,19 +316,19 @@ function CommentOnFoodModal({
         {data && (
           <section aria-labelledby="other-food-feedback-title" className="space-y-3">
             <h3 id="other-food-feedback-title" className="font-bold">نظرات بقیه راجع به این غذا</h3>
-            <div className="divide-y overflow-hidden rounded-xl border">
-            {data.feedbacks?.length ? data.feedbacks.map((feedback, index) => (
-              <article key={feedback.id ?? index} className="space-y-2 p-3 text-right">
-                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                  <RatingStars value={feedback.rate} />
-                  <span className="ms-auto text-left text-xs text-(--secondary-text)">
-                    {feedback.created_day_name} · <bdi dir="ltr">{feedback.created_at_jalali}</bdi>
-                  </span>
-                </div>
-                {feedback.comment && <p className="whitespace-pre-wrap break-words text-sm leading-7">{feedback.comment}</p>}
-              </article>
-            )) : <p className="p-3 text-sm text-(--secondary-text)">هنوز نظری ثبت نشده است.</p>}
-            </div>
+            {data.feedbacks?.length ? (
+              <FoodFeedbackGroups data={data} itemsClassName="divide-y overflow-hidden rounded-xl border" renderFeedback={(feedback, index) => (
+                <article key={feedback.id ?? index} className="space-y-2 p-3 text-right">
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                    <RatingStars value={feedback.rate} />
+                    <span className="ms-auto text-left text-xs text-(--secondary-text)">
+                      {feedback.reservation_day_name} · <bdi dir="ltr">{feedback.reservation_date_jalali}</bdi>
+                    </span>
+                  </div>
+                  {feedback.comment && <p className="whitespace-pre-wrap break-words text-sm leading-7">{feedback.comment}</p>}
+                </article>
+              )} />
+            ) : <p className="rounded-xl border p-3 text-sm text-(--secondary-text)">هنوز نظری ثبت نشده است.</p>}
           </section>
         )}
     </div>
