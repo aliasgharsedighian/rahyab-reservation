@@ -121,7 +121,6 @@ export function trackWalletPaymentSucceeded(response: unknown, attempt: PaymentA
       transaction_id: transactionId, payment_method: "wallet", payment_status: "succeeded",
       ...amountProperties(attempt?.amount),
     } as const;
-    once(`succeeded:wallet:${transactionId}`, () => emit("payment_succeeded", properties, attempt, orderId));
     once(`wallet-payment:${transactionId}`, () => emit("wallet_payment_succeeded", properties, attempt, orderId));
   } catch {
     console.warn("Analytics could not record the wallet payment result.");

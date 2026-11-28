@@ -76,7 +76,7 @@ type OrderParameters = Omit<OrderOccurrence, "properties"> & OrderOccurrence["pr
   app_version: string;
 };
 
-export type PaymentEventName = "checkout_started" | "payment_initiated" | "payment_succeeded"
+export type PaymentEventName = "checkout_started" | "payment_initiated"
   | "wallet_viewed" | "wallet_topup_started" | "wallet_payment_succeeded";
 export interface PaymentOccurrence {
   event_name: PaymentEventName;
@@ -138,7 +138,7 @@ const immediateEvents = new Set<PendingEvent[0]>([
   "login_started", "login_completed", "login_failed", "session_started", "session_ended",
   "order_error", "payment_error", "menu_load_failed", "api_error",
   "order_started", "order_created", "order_modified", "order_confirmed", "order_cancelled",
-  "checkout_started", "wallet_topup_started", "payment_initiated", "payment_succeeded", "wallet_payment_succeeded",
+  "checkout_started", "wallet_topup_started", "payment_initiated", "wallet_payment_succeeded",
   "comment_submitted", "rating_submitted",
   "inapp_message_clicked", "inapp_message_dismissed",
 ]);
