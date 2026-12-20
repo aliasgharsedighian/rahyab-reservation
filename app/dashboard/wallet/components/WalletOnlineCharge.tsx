@@ -26,6 +26,7 @@ import { apiClient, UnauthorizedError } from "@/lib/api/client";
 import { getPaymentGatewayUrl } from "@/lib/payment-gateway";
 import { logAnalyticsError } from "@/lib/analytics";
 import { getTechnicalErrorCode } from "@/lib/analytics-errors";
+import { getAnalyticsSessionId } from "@/lib/auth-analytics";
 import { beginWalletTopup, trackGatewayInitiated } from "@/lib/payment-analytics";
 
 const rialsPerToman = 10;
@@ -114,7 +115,7 @@ export default function WalletOnlineCharge() {
     try {
       const { data, status } = await apiClient.post<WalletChargeResponse>(
         "online-payments/wallet",
-        { amount: amountRials, source: "web" },
+        { amount: amountRials, source: "web", session_id: getAnalyticsSessionId() ?? null },
         { timeout: 15_000, errorAnalytics },
       );
 

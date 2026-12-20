@@ -78,6 +78,8 @@ type OrderParameters = Omit<OrderOccurrence, "properties"> & OrderOccurrence["pr
 
 export type PaymentEventName = "checkout_started" | "payment_initiated"
   | "wallet_viewed" | "wallet_topup_started" | "wallet_payment_succeeded";
+const gatewayResultEventNames = ["payment_succeeded", "payment_failed", "wallet_topup_succeeded"] as const;
+type GatewayResultEventName = (typeof gatewayResultEventNames)[number];
 export interface PaymentOccurrence {
   event_name: PaymentEventName;
   event_id: string;
@@ -94,9 +96,20 @@ export interface PaymentOccurrence {
     payment_status?: "started" | "initiated" | "succeeded";
   };
 }
-type PaymentParameters = Omit<PaymentOccurrence, "properties"> & PaymentOccurrence["properties"] & {
-  source: "frontend";
-  platform: "web";
+export interface GatewayResultOccurrence extends Omit<PaymentOccurrence, "event_name" | "properties"> {
+  event_name: GatewayResultEventName;
+  callbackSource: "web" | "app";
+  properties: Omit<PaymentOccurrence["properties"], "transaction_id" | "payment_method" | "payment_status"> & {
+    transaction_id: number | string;
+    payment_method: "gateway";
+    payment_status: "succeeded" | "failed";
+    failure_reason_code?: string;
+  };
+}
+type PaymentParameters = Omit<PaymentOccurrence, "properties" | "event_name"> & (PaymentOccurrence["properties"] | GatewayResultOccurrence["properties"]) & {
+  event_name: PaymentEventName | GatewayResultEventName;
+  source: "frontend" | "backend";
+  platform: "web" | "mobile";
   app_version: string;
 };
 
@@ -118,7 +131,7 @@ type PendingEvent = [name: MenuEventName, parameters: MenuParameters]
   | [name: ErrorEventName, parameters: ErrorParameters]
   | [name: AuthEventName, parameters: AuthParameters]
   | [name: OrderEventName, parameters: OrderParameters]
-  | [name: PaymentEventName, parameters: PaymentParameters]
+  | [name: PaymentEventName | GatewayResultEventName, parameters: PaymentParameters]
   | [name: FeedbackEventName, parameters: FeedbackParameters]
   | [name: InappEventName, parameters: InappParameters];
 
@@ -139,6 +152,7 @@ const immediateEvents = new Set<PendingEvent[0]>([
   "order_error", "payment_error", "menu_load_failed", "api_error",
   "order_started", "order_created", "order_modified", "order_confirmed", "order_cancelled",
   "checkout_started", "wallet_topup_started", "payment_initiated", "wallet_payment_succeeded",
+  ...gatewayResultEventNames,
   "comment_submitted", "rating_submitted",
   "inapp_message_clicked", "inapp_message_dismissed",
 ]);
@@ -188,12 +202,14 @@ export function disableAnalytics() {
 async function sendEvent(event: PendingEvent) {
   await Promise.resolve();
   try {
-    if (unavailable || !analytics) return;
+    if (unavailable || !analytics) return false;
     await analytics.logEvent(...event);
     if (immediateEvents.has(event[0]) && !unavailable) void flushImportantEvents();
+    return true;
   } catch {
     // Analytics failures must not interrupt reservations.
     console.warn(`Analytics ${event[0]} could not be recorded.`);
+    return false;
   }
 }
 
@@ -243,7 +259,7 @@ function canTrack() {
 
 function enqueueEvent(event: PendingEvent) {
   if (analytics) {
-    void sendEvent(event);
+    return sendEvent(event);
   } else {
     if (pendingEvents.length >= 100) pendingEvents.shift();
     pendingEvents.push(event);
@@ -279,6 +295,26 @@ export function logPaymentEvent(event: PaymentOccurrence) {
     }]);
   } catch {
     console.warn("Analytics could not record the payment event.");
+  }
+}
+
+export async function logGatewayResultEvent(event: GatewayResultOccurrence) {
+  if (!canTrack() || !/^\/payment\/callback\/?$/.test(window.location.pathname)
+    || !gatewayResultEventNames.includes(event.event_name)) return false;
+  try {
+    await initializeAnalytics();
+    if (!canTrack() || !analytics) return false;
+    const { callbackSource, properties, ...envelope } = event;
+    return await enqueueEvent([event.event_name, {
+      ...envelope,
+      ...properties,
+      source: "backend",
+      platform: callbackSource === "app" ? "mobile" : "web",
+      app_version: appVersion,
+    }]);
+  } catch {
+    console.warn("Analytics could not record the gateway payment result.");
+    return false;
   }
 }
 

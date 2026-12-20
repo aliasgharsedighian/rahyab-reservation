@@ -5,6 +5,7 @@ import ApiLoadFailure from "@/app/components/ApiLoadFailure";
 import { apiClient, UnauthorizedError } from "@/lib/api/client";
 import { logAnalyticsError } from "@/lib/analytics";
 import { getTechnicalErrorCode } from "@/lib/analytics-errors";
+import { getAnalyticsSessionId } from "@/lib/auth-analytics";
 import { getPaymentGatewayUrl } from "@/lib/payment-gateway";
 import { confirmCartOrder, startOrderCheckout } from "@/lib/order-analytics";
 import { beginCheckout, trackGatewayInitiated, trackWalletPaymentSucceeded, type PaymentAttempt } from "@/lib/payment-analytics";
@@ -189,7 +190,7 @@ function ClientReservePage({
       try {
         const { data, status } = await apiClient.post<OnlineReservationResponse>(
           "online-payments/order",
-          { source: "web", items },
+          { source: "web", session_id: getAnalyticsSessionId() ?? null, items },
           { timeout: 15_000, errorAnalytics },
         );
 
