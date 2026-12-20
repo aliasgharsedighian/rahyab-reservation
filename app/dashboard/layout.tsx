@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import DashboardContent from "./components/DashboardContent";
 import { NotificationProvider } from "./context/NotificationContext";
 import { NotificationSetupProvider } from "./context/NotificationSetupContext";
+import { LogoutProvider } from "./context/LogoutContext";
 import WalletChargeGuideModal from "./components/WalletChargeGuideModal";
 import PushInstallationSync from "./components/PushInstallationSync";
 import { Suspense } from "react";
@@ -30,14 +31,16 @@ export default async function RootLayout({
         className="w-full flex flex-col"
       >
         <NotificationSetupProvider>
-          <div className="flex min-h-screen">
-            <div className="bg-(--dashboard-background) shadow-lg">
-              <DashboardSidebar />
+          <LogoutProvider>
+            <div className="flex min-h-screen">
+              <div className="bg-(--dashboard-background) shadow-lg">
+                <DashboardSidebar />
+              </div>
+              <DashboardContent>
+                <main className="min-h-[86dvh] ">{children}</main>
+              </DashboardContent>
             </div>
-            <DashboardContent>
-              <main className="min-h-[86dvh] ">{children}</main>
-            </DashboardContent>
-          </div>
+          </LogoutProvider>
         </NotificationSetupProvider>
       </SidebarProvider>
     </NotificationProvider>

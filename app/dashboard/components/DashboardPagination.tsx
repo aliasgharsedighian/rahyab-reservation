@@ -1,125 +1,72 @@
 "use client";
-import { FC, useEffect, useState } from "react";
+
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import ReactPaginate from "react-paginate";
 import useDetectMobile from "@/app/components/hooks/DetectMobile";
+import styles from "./DashboardPagination.module.css";
 
 interface PaginateProductsProps {
   per_page: string;
-  page: any;
-  posts: any;
+  page?: string;
+  posts: number | string;
 }
 
-const DashboardPagination: FC<PaginateProductsProps> = ({
+export default function DashboardPagination({
   per_page,
   posts,
-}) => {
+}: PaginateProductsProps) {
   const pathname = usePathname();
   const { replace } = useRouter();
   const searchParams = useSearchParams();
   const isMobile = useDetectMobile();
-  // const [pageNumber, setPageNumber] = useState(page);
-  const [loadingFilter, setLoadingFilter] = useState(false);
+  const pageCount = Math.max(1, Math.ceil(Number(posts) / Number(per_page)) || 1);
+  const requestedPage = Number(searchParams.get("page") ?? "1");
+  const currentPage = Number.isInteger(requestedPage)
+    ? Math.min(Math.max(1, requestedPage), pageCount)
+    : 1;
 
-  const page = searchParams.get("page") ? searchParams.get("page") : "1";
-
-  const pagesnumber = posts ? Math.ceil(posts / Number(per_page)) : 1;
-
-  let currentPage: number | string | null = 1;
-
-  if (Number(searchParams.get("page")) >= 1) {
-    currentPage = Number(searchParams.get("page"));
-  }
-
-  // let offset: number = (currentPage - 1) * Number(per_page);
-
-  function changePage({ selected = page }: any) {
+  function changePage({ selected }: { selected: number }) {
     const params = new URLSearchParams(searchParams);
-    setLoadingFilter(true);
-    params.set("page", selected + 1);
+    params.set("page", String(selected + 1));
     replace(`${pathname}?${params.toString()}`);
     window.scrollTo({ top: 0, left: 0, behavior: "smooth" });
   }
 
-  useEffect(() => {
-    if (searchParams.get("page")) {
-      // console.log("test2");
-      setLoadingFilter(false);
-      return;
-    } else {
-      // console.log("test");
-      setLoadingFilter(false);
-    }
-  }, [searchParams]);
-
-  useEffect(() => {
-    if (loadingFilter)
-      document.getElementById("amazon-products")?.classList.add("loading");
-    if (!loadingFilter)
-      document.getElementById("amazon-products")?.classList.remove("loading");
-  }, [loadingFilter]);
-
-  // useEffect(() => {
-  //   console.log(pagesnumber);
-  // }, [searchParams.get("page")]);
+  const arrowClassName = `${styles.control} ${styles.arrow}`;
 
   return (
-    <div className="flex gap-2 justify-end">
-      <div>
-        <ReactPaginate
-          previousLabel={
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              fill="none"
-              viewBox="0 0 24 24"
-              strokeWidth="1.5"
-              stroke="currentColor"
-              className="w-4 h-4 cursor-pointer"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M8.25 4.5l7.5 7.5-7.5 7.5"
-              />
-            </svg>
-          }
-          nextLabel={
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              fill="none"
-              viewBox="0 0 24 24"
-              strokeWidth="1.5"
-              stroke="currentColor"
-              className="w-4 h-4 cursor-pointer"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M15.75 19.5L8.25 12l7.5-7.5"
-              />
-            </svg>
-          }
-          pageCount={pagesnumber}
-          onPageChange={changePage}
-          // initialPage={Number(page) - 1}
-          forcePage={Number(searchParams.get("page")) - 1}
-          containerClassName={
-            "text-sm flex gap-3 justify-center items-center text-(--base-black) rtl"
-          }
-          activeClassName={
-            "text-(--base-green) bg-(--light-green) rounded-sm font-bold"
-          }
-          disabledClassName={"!text-muted-foreground"}
-          pageLinkClassName={
-            " rounded-[3px] px-3.5 py-1.5 md:px-2 md:py-2 min-w-[30px] md:min-w-[40px] flex items-center justify-center cursor-pointer"
-          }
-          // renderOnZeroPageCount={null}
-          pageRangeDisplayed={3}
-          marginPagesDisplayed={isMobile ? 1 : 3}
-        />
-      </div>
+    <div className="flex min-w-0 justify-center sm:justify-end">
+      <ReactPaginate
+        previousLabel={
+          <>
+            <ChevronRightIcon className="size-4 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline">قبلی</span>
+          </>
+        }
+        nextLabel={
+          <>
+            <span className="hidden sm:inline">بعدی</span>
+            <ChevronLeftIcon className="size-4 shrink-0" aria-hidden="true" />
+          </>
+        }
+        previousAriaLabel="صفحه قبلی"
+        nextAriaLabel="صفحه بعدی"
+        pageCount={pageCount}
+        forcePage={currentPage - 1}
+        onPageChange={changePage}
+        containerClassName={styles.pagination}
+        pageLinkClassName={styles.control}
+        previousLinkClassName={arrowClassName}
+        nextLinkClassName={arrowClassName}
+        breakLabel="…"
+        breakLinkClassName={`${styles.control} ${styles.break}`}
+        breakAriaLabels={{ forward: "چند صفحه جلوتر", backward: "چند صفحه عقب‌تر" }}
+        pageLabelBuilder={(page) => page.toLocaleString("fa-IR")}
+        ariaLabelBuilder={(page) => `صفحه ${page.toLocaleString("fa-IR")}`}
+        pageRangeDisplayed={3}
+        marginPagesDisplayed={isMobile ? 1 : 3}
+      />
     </div>
   );
-};
-
-export default DashboardPagination;
+}

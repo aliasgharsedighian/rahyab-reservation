@@ -106,14 +106,15 @@ export default function Loading() {
           <div className="grid min-w-0 items-start gap-4 @min-[59rem]/profile:grid-cols-[minmax(0,1fr)_16rem]">
             <div className="@container/profile-form min-w-0 space-y-4" dir="rtl">
               <section className="min-w-0 overflow-hidden rounded-2xl border bg-card">
-                <div className="flex min-w-0 items-center gap-4 border-b bg-linear-to-l from-(--light-green) to-card p-4 sm:gap-5 sm:p-6">
+                <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-4 border-b bg-linear-to-l from-(--light-green) to-card p-4 sm:gap-5 sm:p-6 @min-[36rem]/profile-form:grid-cols-[auto_minmax(0,1fr)_auto]">
                   <div className="relative shrink-0">
                     <LoadingBlock className="size-16 rounded-full border sm:size-20" />
                     <span className="absolute -bottom-1 -left-1 grid size-7 place-items-center rounded-full border bg-card text-green-700 shadow-sm dark:text-(--base-green)">
                       <CameraIcon className="size-4" />
                     </span>
                   </div>
-                  <LoadingBlock className="h-5 w-44 min-w-0 sm:h-6 sm:w-56" />
+                  <LoadingBlock className="h-5 w-44 max-w-full sm:h-6 sm:w-56" />
+                  <LoadingBlock className="col-span-full h-11 w-full rounded-xl @min-[36rem]/profile-form:col-span-1 @min-[36rem]/profile-form:w-40" />
                 </div>
                 <dl className="grid gap-4 px-4 py-5 @min-[24rem]/profile-form:grid-cols-2 @min-[38rem]/profile-form:grid-cols-3 sm:px-6">
                   {accountFields.map(({ label, icon: Icon, width }) => (

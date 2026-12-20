@@ -143,7 +143,7 @@ const FoodCard = memo(function FoodCard({
           onClick={() => onOpenFood(food, group, day)}
           variant="outline"
           aria-label={"مشاهده امتیاز و نظرات " + food.name}
-          className="h-auto w-full min-w-0 rounded-xl border-amber-200 bg-amber-50 px-1 py-1 text-zinc-700 dark:border-amber-200 dark:bg-amber-50 dark:text-zinc-700"
+          className="mt-auto h-auto w-full min-w-0 rounded-xl border-amber-200 bg-amber-50 px-1 py-1 text-zinc-700 dark:border-amber-200 dark:bg-amber-50 dark:text-zinc-700"
         >
           <span className="flex min-w-0 flex-wrap items-center justify-center gap-1 text-[10px] sm:text-xs">
             <RatingStars
@@ -162,7 +162,7 @@ const FoodCard = memo(function FoodCard({
           {food.price.toLocaleString("fa-IR")} تومان
         </span>
         <div
-          className="mt-auto pt-1"
+          className="pt-1"
           onClick={(event) => event.stopPropagation()}
         >
           <FoodReserveInvoice

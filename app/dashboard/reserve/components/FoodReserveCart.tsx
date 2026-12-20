@@ -4,10 +4,12 @@ import { ShoppingCartIcon, WalletCardsIcon } from "lucide-react";
 import type { ReserveCartItem } from "../types";
 import ReserveCheckoutButton from "./ReserveCheckoutButton";
 import ReserveCartItems from "./ReserveCartItems";
+import type { CartQuantityLimits } from "./cartQuantityLimits";
 
 interface FoodReserveCartProps {
   reserveCart: ReserveCartItem[];
   sortedReserveCart: ReserveCartItem[];
+  quantityLimits: CartQuantityLimits;
   totalPrice: number;
   totalCount: number;
   sendDataToApi: () => Promise<void>;
@@ -15,7 +17,7 @@ interface FoodReserveCartProps {
   walletBalance: number | null;
 }
 
-export default function FoodReserveCart({ reserveCart, sortedReserveCart, totalPrice, totalCount, sendDataToApi, isOnlineCheckoutPending, walletBalance }: FoodReserveCartProps) {
+export default function FoodReserveCart({ reserveCart, sortedReserveCart, quantityLimits, totalPrice, totalCount, sendDataToApi, isOnlineCheckoutPending, walletBalance }: FoodReserveCartProps) {
   return (
     <section aria-label="سبد رزرو شما" className="flex h-[calc(100dvh-8rem)] min-h-80 flex-col overflow-hidden rounded-2xl border border-(--base-green)/30 bg-zinc-50/70 shadow-sm dark:bg-zinc-900/50">
       <header className="flex shrink-0 items-center gap-2 border-b px-4 py-3">
@@ -23,7 +25,7 @@ export default function FoodReserveCart({ reserveCart, sortedReserveCart, totalP
         <h2 className="text-sm font-bold">سبد رزرو شما</h2>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" tabIndex={0} aria-label="غذاهای سبد رزرو">
-        {reserveCart.length ? <ReserveCartItems items={sortedReserveCart} /> : (
+        {reserveCart.length ? <ReserveCartItems items={sortedReserveCart} quantityLimits={quantityLimits} /> : (
           <div className="flex h-full min-h-32 flex-col items-center justify-center gap-2 px-3 text-center text-sm text-(--secondary-text)">
             <ShoppingCartIcon className="size-9 text-(--base-green)" aria-hidden="true" />سبد رزرو شما خالی است.
           </div>

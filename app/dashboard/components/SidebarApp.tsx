@@ -1,8 +1,6 @@
 "use client";
 
-import { apiClient } from "@/lib/api/client";
-
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import {
   Sidebar,
   SidebarContent,
@@ -21,7 +19,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   BellIcon,
   Clock3Icon,
@@ -37,17 +35,12 @@ import {
   XIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { useDispatch } from "react-redux";
-import { logOut } from "@/redux/features/auth-slice";
-import logoutCookiesAction from "@/actions/logoutCookiesAction";
-import { endAnalyticsSession, getAnalyticsSessionId } from "@/lib/auth-analytics";
-import { toast } from "sonner";
 import { RulesModal } from "@/app/components/RulesModal";
 import { ContactModal } from "@/app/components/ContactModal";
 import { useSiteSettings } from "@/app/components/SiteSettingsProvider";
 import { OPEN_WALLET_CHARGE_GUIDE_EVENT } from "./WalletChargeGuideModal";
 import { useNotificationSetup } from "../context/NotificationSetupContext";
+import { useLogout } from "../context/LogoutContext";
 
 const dashboardList = [
   // {
@@ -138,11 +131,8 @@ function SidebarApp() {
   const pathname = usePathname();
   const settings = useSiteSettings();
   const onlinePayment = settings.find(({ key }) => key === "PAYMENT_TYPE")?.value === "online";
-  const dispatch = useDispatch();
-  const [isLoggingOut, startTransition] = useTransition();
-  const { push } = useRouter();
+  const requestLogout = useLogout();
 
-  const [openLogoutConfirm, setOpenLogoutConfirm] = useState(false);
   const [openRulesModal, setOpenRulesModal] = useState(false);
   const [openContactModal, setOpenContactModal] = useState(false);
 
@@ -150,28 +140,6 @@ function SidebarApp() {
     useSidebar();
 
   // const [openDropDown, setOpenDropDown] = useState(false);
-
-  const handleLogoutUser = () => {
-    if (isLoggingOut) return;
-    const sessionId = getAnalyticsSessionId();
-    startTransition(async () => {
-      try {
-        const { data: result } = await apiClient.post("auth/logout");
-        if (result.status === 200) {
-          toast.success(result.message);
-        }
-      } catch (error) {
-        console.log(error);
-      } finally {
-        localStorage.removeItem("token");
-        dispatch(logOut());
-        await logoutCookiesAction();
-        if (sessionId) endAnalyticsSession("logout", sessionId);
-        setOpenLogoutConfirm(false);
-        push("/login");
-      }
-    });
-  };
 
   const handleOpenWalletChargeGuide = () => {
     window.dispatchEvent(new Event(OPEN_WALLET_CHARGE_GUIDE_EVENT));
@@ -182,17 +150,6 @@ function SidebarApp() {
 
   return (
     <>
-      <AlertDialog open={openLogoutConfirm} onOpenChange={(value) => { if (!isLoggingOut) setOpenLogoutConfirm(value); }}>
-        <AlertDialogContent dir="rtl" className="gap-5 rounded-2xl text-right">
-          <span className="flex size-12 items-center justify-center rounded-full bg-red-500/10 text-red-500"><LogOutIcon className="size-6" /></span>
-          <AlertDialogTitle className="text-lg font-bold">خروج از حساب کاربری</AlertDialogTitle>
-          <AlertDialogDescription className="text-right leading-7">مطمئنید می‌خواهید از حساب کاربری خارج شوید؟ سبد رزرو شما پس از خروج پاک می‌شود.</AlertDialogDescription>
-          <AlertDialogFooter className="gap-2">
-            <AlertDialogCancel disabled={isLoggingOut}>انصراف</AlertDialogCancel>
-            <Button variant="destructive" disabled={isLoggingOut} onClick={handleLogoutUser}>{isLoggingOut ? "در حال خروج..." : "بله، خارج می‌شوم"}</Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
       <ContactModal
         open={openContactModal}
         onOpenChange={setOpenContactModal}
@@ -426,7 +383,8 @@ function SidebarApp() {
                 <Button
                   className="p-3 items-start justify-start gap-4 h-full text-red-500"
                   variant="ghost"
-                  onClick={() => setOpenLogoutConfirm(true)}
+                  aria-haspopup="dialog"
+                  onClick={(event) => requestLogout(event.currentTarget)}
                 >
                   <LogOutIcon className="size-5 text-red-500" />
                   <p>خروج از حساب کاربری</p>
