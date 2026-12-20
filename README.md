@@ -7,6 +7,7 @@
 Set these variables in `.env.local` and in the deployment environment:
 
 - `NEXT_PUBLIC_BAAS_API_KEY`: browser API key for the BaaS SDK; required at build time.
+- `NEXT_PUBLIC_BAAS_API_KEY_MOBILE_APPLICATION`: mobile application API key, used exclusively for payment-result events on `/payment/callback` when the backend returns `source: app`; required at build time for those events.
 - `BAAS_SERVER_KEY`: server-only key, reserved for server integrations; never sent to the browser.
 - `FOODNIX_ANALYTICS_IDENTITY_KEY`: stable server-only HMAC secret for pseudonymous employee IDs. Configure the same secret and algorithm in the server issuing IDs for web and native apps.
 

@@ -8,6 +8,7 @@ import {
 } from "./analytics-errors";
 import type { AnalyticsSdk } from "baas-web-sdk/analytics";
 import { initializeBaasCore } from "./baas-core";
+import { sendMobilePaymentResult, sendWebPaymentResult } from "./baas-payment-result";
 
 const appVersion = "1.0.0";
 
@@ -299,19 +300,26 @@ export function logPaymentEvent(event: PaymentOccurrence) {
 }
 
 export async function logGatewayResultEvent(event: GatewayResultOccurrence) {
-  if (!canTrack() || !/^\/payment\/callback\/?$/.test(window.location.pathname)
+  if (typeof window === "undefined" || !/^\/payment\/callback\/?$/.test(window.location.pathname)
     || !gatewayResultEventNames.includes(event.event_name)) return false;
   try {
-    await initializeAnalytics();
-    if (!canTrack() || !analytics) return false;
     const { callbackSource, properties, ...envelope } = event;
-    return await enqueueEvent([event.event_name, {
+    const parameters = {
       ...envelope,
       ...properties,
-      source: "backend",
-      platform: callbackSource === "app" ? "mobile" : "web",
+      source: "backend" as const,
       app_version: appVersion,
-    }]);
+    };
+    if (callbackSource === "app") {
+      return await sendMobilePaymentResult({ ...parameters, platform: "mobile" });
+    }
+    if (!canTrack()) return false;
+    if (event.user_id) {
+      return await sendWebPaymentResult({ ...parameters, platform: "web" });
+    }
+    await initializeAnalytics();
+    if (!canTrack() || !analytics) return false;
+    return await enqueueEvent([event.event_name, { ...parameters, platform: "web" }]);
   } catch {
     console.warn("Analytics could not record the gateway payment result.");
     return false;

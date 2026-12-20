@@ -161,7 +161,10 @@ export function createGatewayResultOccurrence(
 }
 
 export async function trackGatewayResult(event: GatewayResultOccurrence) {
-  if (!process.env.NEXT_PUBLIC_BAAS_API_KEY) return;
+  const apiKey = event.callbackSource === "app"
+    ? process.env.NEXT_PUBLIC_BAAS_API_KEY_MOBILE_APPLICATION
+    : process.env.NEXT_PUBLIC_BAAS_API_KEY;
+  if (!apiKey) return;
   const key = `gateway-result:${event.event_id}`;
   if (reportingGatewayResults.has(key) || reported.has(key) || savedPaymentEvents().includes(key)) return;
   reportingGatewayResults.add(key);
