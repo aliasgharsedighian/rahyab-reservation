@@ -8,7 +8,7 @@ import {
 } from "./analytics-errors";
 import type { AnalyticsSdk } from "baas-web-sdk/analytics";
 import { initializeBaasCore } from "./baas-core";
-import { sendMobilePaymentResult } from "./baas-mobile-payment";
+import { sendMobilePaymentResult, sendWebPaymentResult } from "./baas-payment-result";
 
 const appVersion = "1.0.0";
 
@@ -314,6 +314,9 @@ export async function logGatewayResultEvent(event: GatewayResultOccurrence) {
       return await sendMobilePaymentResult({ ...parameters, platform: "mobile" });
     }
     if (!canTrack()) return false;
+    if (event.user_id) {
+      return await sendWebPaymentResult({ ...parameters, platform: "web" });
+    }
     await initializeAnalytics();
     if (!canTrack() || !analytics) return false;
     return await enqueueEvent([event.event_name, { ...parameters, platform: "web" }]);

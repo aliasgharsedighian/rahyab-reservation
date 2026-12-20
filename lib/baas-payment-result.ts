@@ -2,12 +2,13 @@ import type { AnalyticsCollectRequest, AnalyticsCollectResponse, AnalyticsParams
 import type { BrowserStorage, DeviceRegisterResponse } from "baas-web-sdk/core";
 import type { GatewayResultOccurrence } from "./analytics";
 import { createAnalyticsId } from "./analytics-errors";
+import { initializeBaasCore } from "./baas-core";
 
-type MobilePaymentParameters = AnalyticsParams & {
+type PaymentResultParameters = AnalyticsParams & {
   event_id: string;
   event_name: GatewayResultOccurrence["event_name"];
   app_version: string;
-  platform: "mobile";
+  platform: "web" | "mobile";
   source: "backend";
 };
 
@@ -16,6 +17,23 @@ type MobilePaymentParameters = AnalyticsParams & {
 const gatewayUrl = "https://gateway.baas.gov.ir";
 const analyticsUrl = "https://analytics.baas.gov.ir";
 let mobileTransport: ReturnType<typeof createMobileTransport> | undefined;
+let webTransportSessionId: string | undefined;
+
+function createPaymentCollectRequest(params: PaymentResultParameters, sessionId: string, sdkVersion: string): AnalyticsCollectRequest {
+  return {
+    platform: "WEB",
+    app_version: params.app_version,
+    sdk_version: sdkVersion,
+    session_id: sessionId,
+    ...(typeof params.user_id === "string" && params.user_id ? { user_id: params.user_id } : {}),
+    events: [{
+      event_name: params.event_name,
+      event_id: params.event_id,
+      event_timestamp: Date.now(),
+      event_params: params,
+    }],
+  };
+}
 
 async function createMobileTransport(apiKey: string) {
   const { BrowserStorage, FetchHttpClient, HttpError } = await import("baas-web-sdk/core");
@@ -80,19 +98,8 @@ async function createMobileTransport(apiKey: string) {
     });
   }
 
-  return async (params: MobilePaymentParameters) => {
-    const body: AnalyticsCollectRequest = {
-      platform: "WEB",
-      app_version: params.app_version,
-      sdk_version: "1.0.0",
-      session_id: transportSessionId,
-      events: [{
-        event_name: params.event_name,
-        event_id: params.event_id,
-        event_timestamp: Date.now(),
-        event_params: params,
-      }],
-    };
+  return async (params: PaymentResultParameters & { platform: "mobile" }) => {
+    const body = createPaymentCollectRequest(params, transportSessionId, "1.0.0");
 
     const installationToken = await getToken();
     let response: AnalyticsCollectResponse;
@@ -106,7 +113,7 @@ async function createMobileTransport(apiKey: string) {
   };
 }
 
-export async function sendMobilePaymentResult(params: MobilePaymentParameters) {
+export async function sendMobilePaymentResult(params: PaymentResultParameters & { platform: "mobile" }) {
   const apiKey = process.env.NEXT_PUBLIC_BAAS_API_KEY_MOBILE_APPLICATION;
   if (!apiKey) return false;
   mobileTransport ??= createMobileTransport(apiKey).catch(error => {
@@ -116,4 +123,32 @@ export async function sendMobilePaymentResult(params: MobilePaymentParameters) {
   const send = await mobileTransport;
   // Immediately upload this result using the mobile installation's token.
   return send(params);
+}
+
+export async function sendWebPaymentResult(params: PaymentResultParameters & { platform: "web" }) {
+  const [core, { HttpError }] = await Promise.all([initializeBaasCore(), import("baas-web-sdk/core")]);
+  webTransportSessionId ??= createAnalyticsId();
+  const body = createPaymentCollectRequest(params, webTransportSessionId, core.SDK_VERSION);
+
+  // The payer is attached to this batch only. Changing the SDK's identity would
+  // also attribute any pending web events to the payer.
+  function collect(token: string) {
+    return core.requestAnalytics<AnalyticsCollectResponse>({
+      method: "POST",
+      url: "/api/v1/analytics/collect",
+      headers: { Authorization: `Bearer ${token}` },
+      body: { ...body, sent_at: Date.now() },
+    });
+  }
+
+  let response: AnalyticsCollectResponse;
+  try {
+    response = await collect(await core.ensureInstallationToken());
+  } catch (error) {
+    if (!(error instanceof HttpError) || error.status !== 401) throw error;
+    const refresh = await core.refreshInstallationToken();
+    if (!refresh.success || !refresh.data?.token) return false;
+    response = await collect(refresh.data.token);
+  }
+  return response.success === true && !response.data?.rejected;
 }
