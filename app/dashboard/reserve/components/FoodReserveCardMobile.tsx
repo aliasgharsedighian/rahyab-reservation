@@ -22,10 +22,12 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import type { ReserveCartItem } from "../types";
 import ReserveCheckoutButton from "./ReserveCheckoutButton";
 import ReserveCartItems from "./ReserveCartItems";
+import type { CartQuantityLimits } from "./cartQuantityLimits";
 
 interface FoodReserveCardMobileProps {
   reserveCart: ReserveCartItem[];
   sortedReserveCart: ReserveCartItem[];
+  quantityLimits: CartQuantityLimits;
   totalPrice: number;
   totalCount: number;
   sendDataToApi: () => Promise<void>;
@@ -36,6 +38,7 @@ interface FoodReserveCardMobileProps {
 function FoodReserveCardMobile({
   reserveCart,
   sortedReserveCart,
+  quantityLimits,
   totalPrice,
   totalCount,
   sendDataToApi,
@@ -74,7 +77,7 @@ function FoodReserveCardMobile({
                 className={`min-h-48 flex flex-col gap-3 p-3 ${reserveCart.length !== 0 ? "justify-start" : "justify-center"}`}
               >
                 {reserveCart.length !== 0 ? (
-                  <ReserveCartItems items={sortedReserveCart} />
+                  <ReserveCartItems items={sortedReserveCart} quantityLimits={quantityLimits} />
                 ) : (
                   <div className="w-full h-full flex flex-col items-center justify-center">
                     <ShoppingCartIcon className="size-12 text-(--base-green)" />

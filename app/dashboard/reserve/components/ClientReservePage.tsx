@@ -30,6 +30,7 @@ import {
 import ReservationSuccessModal from "./ReservationSuccessModal";
 import { hasReservedMainFoodForDay, removeOrphanedSides } from "../cartRules";
 import ReservationFeedbackPrompt from "./ReservationFeedbackPrompt";
+import { getCartQuantityLimits } from "./cartQuantityLimits";
 
 interface ClientReservePageProps {
   reserveList: FoodReserveList | null;
@@ -96,6 +97,7 @@ function ClientReservePage({
     }
     return entries;
   }, [reserveList]);
+  const quantityLimits = useMemo(() => getCartQuantityLimits(reserveList), [reserveList]);
 
   const activeReserveCart = useMemo(() => {
     const currentItems = reserveCart.map((item) => {
@@ -282,6 +284,7 @@ function ClientReservePage({
         <FoodReserveCardMobile
           reserveCart={activeReserveCart}
           sortedReserveCart={sortedReserveCart}
+          quantityLimits={quantityLimits}
           totalPrice={totalPrice}
           totalCount={totalCount}
           sendDataToApi={sendDataToApi}
@@ -293,6 +296,7 @@ function ClientReservePage({
           <FoodReserveCart
             reserveCart={activeReserveCart}
             sortedReserveCart={sortedReserveCart}
+            quantityLimits={quantityLimits}
             totalPrice={totalPrice}
             totalCount={totalCount}
             sendDataToApi={sendDataToApi}
