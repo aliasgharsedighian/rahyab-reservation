@@ -1,4 +1,4 @@
-import { logPaymentEvent, type PaymentEventName, type PaymentOccurrence } from "./analytics";
+import { initializeAnalytics, logPaymentEvent, type PaymentEventName, type PaymentOccurrence } from "./analytics";
 import { createAnalyticsId } from "./analytics-errors";
 import { getAnalyticsIdentity } from "./auth-analytics";
 
@@ -10,16 +10,19 @@ export interface PaymentAttempt {
 
 const deduplicationKey = "foodnix.analytics.payment-events";
 const reported = new Set<string>();
+const reportingGatewayResults = new Set<string>();
 
-function once(key: string, record: () => void) {
-  let saved: string[] = [];
+function savedPaymentEvents(): string[] {
   try {
     const value: unknown = JSON.parse(localStorage.getItem(deduplicationKey) ?? "[]");
-    if (Array.isArray(value)) saved = value.filter((entry): entry is string => typeof entry === "string").slice(-500);
+    if (Array.isArray(value)) return value.filter((entry): entry is string => typeof entry === "string").slice(-500);
   } catch {
     // In-memory deduplication remains available without browser storage.
   }
-  if (reported.has(key) || saved.includes(key)) return;
+  return [];
+}
+
+function rememberPaymentEvent(key: string, saved: string[]) {
   if (reported.size >= 500) reported.clear();
   reported.add(key);
   try {
@@ -27,6 +30,12 @@ function once(key: string, record: () => void) {
   } catch {
     // Payment must continue even if browser storage cannot be updated.
   }
+}
+
+function once(key: string, record: () => void) {
+  const saved = savedPaymentEvents();
+  if (reported.has(key) || saved.includes(key)) return;
+  rememberPaymentEvent(key, saved);
   record();
 }
 
@@ -95,6 +104,76 @@ function responseIds(response: unknown) {
     transactionId: referenceId(body?.transaction_id ?? body?.data?.transaction_id),
     orderId: referenceId(body?.order_id ?? body?.data?.order_id),
   };
+}
+
+export interface GatewayPaymentResult {
+  success: boolean;
+  type: "wallet" | "order";
+  source: "web" | "app";
+  transaction_id?: number | string | null;
+  order_id?: number | string | null;
+  amount?: number | null;
+  failure_reason_code?: string | null;
+  payment_status?: string | null;
+}
+
+export function createGatewayResultOccurrence(
+  result: GatewayPaymentResult,
+  identity: PaymentAttempt["identity"],
+  eventId: string,
+  eventTime: string,
+): PaymentOccurrence | undefined {
+  const transactionId = referenceId(result.transaction_id);
+  const orderId = referenceId(result.order_id);
+  const amount = amountProperties(result.amount ?? undefined);
+  if (transactionId === undefined) return;
+
+  // The callback's boolean is final. If the API also supplies a payment
+  // status, require it to agree with the final result.
+  if (result.payment_status != null) {
+    const status = result.payment_status.toLowerCase();
+    if (result.success ? status !== "succeeded" && status !== "success" : status !== "failed") return;
+  }
+
+  const eventName = !result.success
+    ? "payment_failed"
+    : result.type === "wallet" ? "wallet_topup_succeeded" : "payment_succeeded";
+  if (eventName === "payment_succeeded" && orderId === undefined) return;
+  if (eventName === "wallet_topup_succeeded" && (amount.amount === undefined || amount.amount <= 0)) return;
+
+  const failureReason = result.success ? undefined : referenceId(result.failure_reason_code);
+  return {
+    event_name: eventName,
+    event_id: eventId,
+    event_time: eventTime,
+    source: "backend",
+    platform: result.source === "app" ? "mobile" : "web",
+    ...(identity.user_id ? { user_id: identity.user_id } : {}),
+    ...(identity.session_id ? { session_id: identity.session_id } : {}),
+    ...(result.type === "order" && orderId !== undefined ? { order_id: orderId } : {}),
+    properties: {
+      transaction_id: transactionId,
+      payment_method: "gateway",
+      payment_status: result.success ? "succeeded" : "failed",
+      ...amount,
+      ...(typeof failureReason === "string" ? { failure_reason_code: failureReason } : {}),
+    },
+  };
+}
+
+export async function trackGatewayResult(event: PaymentOccurrence) {
+  if (!process.env.NEXT_PUBLIC_BAAS_API_KEY) return;
+  const key = `gateway-result:${event.event_id}`;
+  if (reportingGatewayResults.has(key) || reported.has(key) || savedPaymentEvents().includes(key)) return;
+  reportingGatewayResults.add(key);
+  try {
+    await initializeAnalytics();
+    if (await logPaymentEvent(event)) rememberPaymentEvent(key, savedPaymentEvents());
+  } catch {
+    console.warn("Analytics could not record the gateway payment result.");
+  } finally {
+    reportingGatewayResults.delete(key);
+  }
 }
 
 export function trackGatewayInitiated(response: unknown, attempt: PaymentAttempt | undefined, walletTopup: boolean) {

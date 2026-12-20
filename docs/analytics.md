@@ -4,7 +4,7 @@
 
 ## الزامات اصلی پیاده‌سازی
 
-1. **بستر همه رویدادهای این پروژه همیشه `web` است.** در تسک‌ها، «موبایل» به اپلیکیشن بومی موبایل اشاره دارد. وب دسکتاپ، مرورگر موبایل و PWA نصب‌شده همگی با `"platform": "web"` ثبت می‌شوند. این قاعده برای رویدادهایی که Backend به نمایندگی از همین پروژه تولید می‌کند نیز برقرار است.
+1. **بستر رویدادهای وب `web` است.** وب دسکتاپ، مرورگر موبایل و PWA نصب‌شده همگی با `"platform": "web"` ثبت می‌شوند. در سه رویداد نتیجه پرداخت در صفحه callback، بستر از `data.source` تعیین می‌شود: `web` برای پرداخت شروع‌شده در وب و `mobile` برای پرداخت شروع‌شده در اپ بومی (`app`).
 2. **هر وقوع یک `event_id` یکتا دارد.** تمام تلاش‌های ارسال مجدد همان وقوع باید همان شناسه را بفرستند. دریافت چندباره یک `event_id` باید در آمار فقط یک بار شمرده شود.
 3. **ارسال همه رویدادها غیرهم‌زمان و غیرمسدودکننده است.** نمایش صفحه، تعامل کاربر و پاسخ عملیات اصلی نباید منتظر ارسال Analytics بمانند. خطای بارگذاری یا راه‌اندازی SDK، در دسترس نبودن سرویس و خطای ارسال باید در لایه Analytics مدیریت شوند تا صفحه وارد وضعیت خطا نشود و عملیات اصلی ادامه پیدا کند.
 
@@ -60,7 +60,7 @@ npm install ./vendor/baas-web-sdk-1.0.0.tgz
 | `user_id` | شناسه مستعار کاربر. اگر هویت هنوز معلوم نیست، مقدار `null` پذیرفته می‌شود. |
 | `session_id` | شناسه نشست Analytics، مستقل از توکن احراز هویت. برای رویداد بدون نشست قابل انتساب `null` است. |
 | `source` | تولیدکننده رویداد، با مقادیر پیشنهادی `frontend` و `backend`. |
-| `platform` | برای همه رویدادهای این پروژه مقدار ثابت `web` است. |
+| `platform` | `web` برای رویدادهای وب و `mobile` برای نتیجه پرداخت شروع‌شده در اپ بومی که در callback دریافت می‌شود. |
 | `app_version` | نسخه اپ یا سرویس تولیدکننده رویداد. |
 | `properties` | شیء شامل فیلدهای مجاز همان رویداد. شناسه مرجع کسب‌وکاری مانند `payment_id` یا `feedback_id`، در صورت ارتباط، اینجا ثبت می‌شود. |
 | `order_id` | شناسه سفارش مرتبط یا `null`. |
@@ -97,7 +97,7 @@ npm install ./vendor/baas-web-sdk-1.0.0.tgz
 | ۲. ورود، نشست و پروفایل در وب | `login_started`، `login_completed`، `login_failed`، `session_started`، `session_ended` و `profile_viewed` | `login_method`، `correlation_id`، `session_id` و `reason` بر اساس رویداد |
 | ۳. منو و غذا در وب | `menu_viewed` هنگام مشاهده روز، `menu_item_viewed` هنگام نمایش جزئیات و `food_selected` پس از انتخاب موفق برای سبد | `menu_date`، `meal_type` و ویژگی‌های غذای مرتبط |
 | ۴. سفارش و سبد در وب | `order_started`، `order_created`، `order_modified`، `order_confirmed` و `order_cancelled` طبق رفتار سبد و نتیجه عملیات فعلی سایت | `item_count`، `order_amount`، `order_status`، شناسه تلاش و شناسه سفارش در صورت دسترسی |
-| ۵. پرداخت و کیف پول در وب | `checkout_started`، `wallet_viewed` و `wallet_topup_started` در وب. `payment_initiated` و `wallet_payment_succeeded` مشروط به شواهد نتیجه و شناسه‌های معتبر پاسخ | `transaction_id`، `payment_method`، `amount`، `currency`، `payment_status` و `order_id` در صورت ارتباط |
+| ۵. پرداخت و کیف پول در وب | `checkout_started`، `wallet_viewed` و `wallet_topup_started` در وب. `payment_initiated` و `wallet_payment_succeeded` مشروط به شواهد نتیجه و شناسه‌های معتبر پاسخ. `payment_succeeded`، `payment_failed` و `wallet_topup_succeeded` از نتیجه قطعی callback وب و اپ | `transaction_id`، `payment_method`، `amount`، `currency`، `payment_status`، `order_id` و `failure_reason_code` در صورت ارتباط |
 | ۶. نظرات و بازخورد در وب | `comment_viewed` هنگام دیده‌شدن نظر، `comment_submitted` و `rating_submitted` پس از پاسخ موفق ذخیره بازخورد | `food_id`، `rating` و `order_id` رزرو مربوط |
 | ۷. اعلان و پیام درون‌برنامه‌ای در وب | `inapp_message_shown`، `inapp_message_clicked` و `inapp_message_dismissed` برای جزئیات پیام داخل سایت. گزارش بازکردن Push از ثبت بومی BaaS استفاده می‌کند. | `message_id` برای پیام سایت و `pushId` در گزارش بومی Push |
 
@@ -163,7 +163,17 @@ npm install ./vendor/baas-web-sdk-1.0.0.tgz
 
 API فعلی در نوع پاسخ مسیرهای درگاه فقط `payment_url` را توصیف کرده است. رویدادهای وابسته به شناسه تراکنش در صورت نبود آن ارسال نمی‌شوند. شناسه‌ها از فیلد صریح سطح اول یا `data` گرفته می‌شوند. نشانی درگاه و پارامترهای آن برای استخراج شناسه بررسی نمی‌شوند و در Payload رویداد قرار نمی‌گیرند. مشاهده تاریخی لیست تراکنش‌ها نیز رویداد نتیجه تازه نمی‌سازد.
 
-وب رویدادهای `payment_succeeded` و `payment_failed` را ثبت نمی‌کند. نتیجه اعمال افزایش اعتبار از مسیر معتبر وب در دسترس نیست و `wallet_topup_succeeded` هم ثبت نمی‌شود. خطای فنی یا شروع ناموفق تراکنش با `payment_error` پوشش داده می‌شود. بازگشت از درگاه، پارامتر URL یا تغییر موجودی، به‌تنهایی مبنای ثبت نتیجه نیستند.
+در صفحه عمومی `/payment/callback`، نتیجه قطعی از پاسخ موفق `GET online-payments/frontend-callback` و مقدار بولی `data.success` دریافت می‌شود. در صورت وجود `data.payment_status`، وضعیت باید با نتیجه قطعی سازگار باشد. پاسخ خطادار یا ناقص و وضعیت در انتظار تأیید رویداد نتیجه تولید نمی‌کند. سه رویداد زیر با `source: backend`، `payment_method: gateway` و `platform` متناسب با `data.source` ثبت می‌شوند:
+
+| رویداد | شرط ثبت |
+| --- | --- |
+| `payment_succeeded` | نتیجه موفق پرداخت سفارش با هر دو `transaction_id` و `order_id` معتبر. |
+| `payment_failed` | نتیجه قطعی ناموفق سفارش یا شارژ با `transaction_id` معتبر. `failure_reason_code` در صورت دریافت کد معتبر ثبت می‌شود. |
+| `wallet_topup_succeeded` | نتیجه موفق و نهایی شارژ کیف پول پس از اعمال اعتبار، با `transaction_id` معتبر و مبلغ ریالی مثبت. |
+
+شناسه نشست از `data.session_id` همان پرداخت گرفته می‌شود. شناسه حساب خام `data.user_id` در سرور با همان HMAC مشترک مستعار می‌شود. هویت و بستر این سه رویداد در `event_params` قرار می‌گیرند. مشخصات سطح بالای بسته SDK همچنان متعلق به مرورگر ارسال‌کننده است. زمان ثبت Backend در صورت دریافت `data.event_time` استفاده می‌شود و در غیر این صورت زمان دریافت نتیجه در وب ثبت می‌شود. قرارداد فعلی callback فیلدهای `order_id`، `failure_reason_code` و `event_time` را در مستند API مشخص نکرده است. تا زمان وجود شناسه سفارش، رویداد موفق سفارش قابل ثبت نیست. اعتبار نهایی کیف پول بر مبنای قرارداد نتیجه قطعی callback است و تأیید یا افزایش اعتبار جداگانه در فرانت انجام نمی‌شود.
+
+`event_id` این سه رویداد از نوع عملیات، نتیجه و شناسه تراکنش به‌شکل ثابت تولید می‌شود و مهار تکرار مرورگری همان مسیر مشترک پرداخت را دارد. شناسه تکرار پس از ثبت موفق رویداد در صف SDK ذخیره می‌شود تا خطای ثبت اجازه تلاش دوباره با همان `event_id` را بدهد. `data.unique_id` تنها برای بازگشت پرداخت استفاده می‌شود. هر سه رویداد `flush()` پس‌زمینه دارند و بازگشت از صفحه در انتظار شبکه نمی‌ماند.
 
 واحد `amount` رویدادهای پرداخت، ریال با `currency: IRR` است. مبلغ تومانی سبد برای این قرارداد در ۱۰ ضرب می‌شود و شارژ با همان مبلغ ریالیِ درخواست ثبت می‌شود. مبلغ نامعتبر یا خارج از محدوده عدد صحیح امن حذف می‌شود. در سفارش آنلاین ممکن است درگاه فقط کسری کیف پول را دریافت کند. چون مبلغ قطعی کسری در قرارداد فعلی پاسخ معلوم نیست، برای `payment_initiated` سفارش مبلغ حدس زده نمی‌شود. در شارژ، مبلغ درخواست مشخص است. مشاهده و شارژ کیف پول به سفارش متصل نیستند و `order_id` نامعلوم در نگاشت SDK حذف می‌شود.
 
@@ -213,7 +223,7 @@ SDK فعلی وضعیت `push_sent` یا رسید قطعی `push_delivered` را
 
 رویدادهای پایان عملیات مهم محصول مانند نتیجه ورود، سفارش، پرداخت و پایان نشست، هنگام پیاده‌سازی برای ارسال فوری صف در نظر گرفته شوند. درخواست صریح کاربر برای فعال‌سازی flush روی هر رویداد نیز در همان تسک اعمال شود. نام رویداد و فعال‌بودن flush در مستندات آن ثبت شود.
 
-فهرست فعلی شامل `login_started`، `login_completed`، `login_failed`، `session_started`، `session_ended`، `order_error`، `payment_error`، `menu_load_failed`، `api_error`، پنج رویداد سفارش `order_started`، `order_created`، `order_modified`، `order_confirmed` و `order_cancelled` و رویدادهای پرداخت `checkout_started`، `wallet_topup_started`، `payment_initiated`، `wallet_payment_succeeded` و ثبت بازخورد `comment_submitted`، `rating_submitted` و تعامل پیام `inapp_message_clicked` و `inapp_message_dismissed` است. برای رویدادهای آینده، این فهرست هم‌زمان با `immediateEvents` به‌روز شود.
+فهرست فعلی شامل `login_started`، `login_completed`، `login_failed`، `session_started`، `session_ended`، `order_error`، `payment_error`، `menu_load_failed`، `api_error`، پنج رویداد سفارش `order_started`، `order_created`، `order_modified`، `order_confirmed` و `order_cancelled` و رویدادهای پرداخت `checkout_started`، `wallet_topup_started`، `payment_initiated`، `wallet_payment_succeeded`، `payment_succeeded`، `payment_failed`، `wallet_topup_succeeded` و ثبت بازخورد `comment_submitted`، `rating_submitted` و تعامل پیام `inapp_message_clicked` و `inapp_message_dismissed` است. برای رویدادهای آینده، این فهرست هم‌زمان با `immediateEvents` به‌روز شود.
 
 پذیرش هر رویداد دارای flush باید ترتیب «ثبت موفق در صف، سپس flush»، ادامه عملیات اصلی هنگام کندی یا خطای ارسال و ارسال رویدادی که حین flush جاری اضافه شده را پوشش دهد. flush همان وقوع موجود در صف را ارسال می‌کند و نباید برای آن `event_id` تازه بسازد. `flush()` کل صف SDK را پردازش می‌کند و تحویل قطعی هنگام خروج ناگهانی مرورگر همچنان محدودیت مرورگر و شبکه را دارد.
 

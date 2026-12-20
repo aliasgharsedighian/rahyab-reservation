@@ -77,7 +77,8 @@ type OrderParameters = Omit<OrderOccurrence, "properties"> & OrderOccurrence["pr
 };
 
 export type PaymentEventName = "checkout_started" | "payment_initiated"
-  | "wallet_viewed" | "wallet_topup_started" | "wallet_payment_succeeded";
+  | "wallet_viewed" | "wallet_topup_started" | "wallet_payment_succeeded"
+  | "payment_succeeded" | "payment_failed" | "wallet_topup_succeeded";
 export interface PaymentOccurrence {
   event_name: PaymentEventName;
   event_id: string;
@@ -86,17 +87,20 @@ export interface PaymentOccurrence {
   session_id?: string;
   correlation_id?: string;
   order_id?: number | string;
+  source?: "frontend" | "backend";
+  platform?: "web" | "mobile";
   properties: {
     transaction_id?: number | string;
     payment_method?: "gateway" | "wallet";
     amount?: number;
     currency?: "IRR";
-    payment_status?: "started" | "initiated" | "succeeded";
+    payment_status?: "started" | "initiated" | "succeeded" | "failed";
+    failure_reason_code?: string;
   };
 }
 type PaymentParameters = Omit<PaymentOccurrence, "properties"> & PaymentOccurrence["properties"] & {
-  source: "frontend";
-  platform: "web";
+  source: "frontend" | "backend";
+  platform: "web" | "mobile";
   app_version: string;
 };
 
@@ -139,6 +143,7 @@ const immediateEvents = new Set<PendingEvent[0]>([
   "order_error", "payment_error", "menu_load_failed", "api_error",
   "order_started", "order_created", "order_modified", "order_confirmed", "order_cancelled",
   "checkout_started", "wallet_topup_started", "payment_initiated", "wallet_payment_succeeded",
+  "payment_succeeded", "payment_failed", "wallet_topup_succeeded",
   "comment_submitted", "rating_submitted",
   "inapp_message_clicked", "inapp_message_dismissed",
 ]);
@@ -188,12 +193,14 @@ export function disableAnalytics() {
 async function sendEvent(event: PendingEvent) {
   await Promise.resolve();
   try {
-    if (unavailable || !analytics) return;
+    if (unavailable || !analytics) return false;
     await analytics.logEvent(...event);
     if (immediateEvents.has(event[0]) && !unavailable) void flushImportantEvents();
+    return true;
   } catch {
     // Analytics failures must not interrupt reservations.
     console.warn(`Analytics ${event[0]} could not be recorded.`);
+    return false;
   }
 }
 
@@ -243,7 +250,7 @@ function canTrack() {
 
 function enqueueEvent(event: PendingEvent) {
   if (analytics) {
-    void sendEvent(event);
+    return sendEvent(event);
   } else {
     if (pendingEvents.length >= 100) pendingEvents.shift();
     pendingEvents.push(event);
@@ -270,11 +277,11 @@ export function logPaymentEvent(event: PaymentOccurrence) {
   if (!canTrack()) return;
   try {
     const { properties, ...envelope } = event;
-    enqueueEvent([event.event_name, {
+    return enqueueEvent([event.event_name, {
       ...envelope,
       ...properties,
-      source: "frontend",
-      platform: "web",
+      source: event.source ?? "frontend",
+      platform: event.platform ?? "web",
       app_version: appVersion,
     }]);
   } catch {
