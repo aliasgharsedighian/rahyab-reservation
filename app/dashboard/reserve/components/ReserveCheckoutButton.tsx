@@ -22,7 +22,7 @@ export default function ReserveCheckoutButton({
       {isOnlineCheckoutPending ? (
         <>
           <Spinner aria-hidden="true" />
-          در حال اتصال به درگاه…
+          در حال آماده‌سازی پرداخت…
         </>
       ) : (
         "ثبت و نهایی کردن رزرو"

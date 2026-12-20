@@ -152,7 +152,11 @@ function ClientReservePage({
   const completeReservation = (response: unknown, toastId?: string | number) => {
     trackWalletPaymentSucceeded(response, paymentAttempt.current);
     confirmCartOrder(activeReserveCart, response);
-    toast.success("پرداخت با موفقیت از کیف پول شما انجام شد", { id: toastId });
+    toast.success("پرداخت با موفقیت از کیف پول شما انجام شد", {
+      id: toastId,
+      description: undefined,
+      dismissible: true,
+    });
     dispatch(removeAllItemsFromReserve([]));
     setReservationSucceeded(true);
     router.refresh();
@@ -169,10 +173,14 @@ function ClientReservePage({
     paymentAttempt.current = beginCheckout(correlationId, totalPrice, !onlinePayment);
 
     if (onlinePayment) {
-      const toastId = toast.loading("در حال اتصال به درگاه پرداخت…");
+      const toastId = toast.loading("در حال آماده‌سازی پرداخت…", {
+        description: "در حال بررسی رزرو و ساخت لینک درگاه پرداخت هستیم. در صورت نیاز، به‌صورت خودکار به درگاه منتقل می‌شوید.",
+        dismissible: false,
+      });
       onlineCheckoutToast.current = toastId;
       setIsOnlineCheckoutPending(true);
       const paymentError = "ثبت رزرو یا اتصال به درگاه پرداخت ممکن نشد.";
+      const errorToastOptions = { id: toastId, description: undefined, dismissible: true };
       const errorAnalytics = { eventName: "payment_error", operation: "start_order_payment" } as const;
       let isRedirecting = false;
 
@@ -184,23 +192,28 @@ function ClientReservePage({
         );
 
         if (getTechnicalErrorCode(status, data) || status < 200 || status >= 300 || data?.success !== true) {
-          toast.error(data?.message || paymentError, { id: toastId });
+          toast.error(data?.message || paymentError, errorToastOptions);
         } else if (data.status === 201) {
           completeReservation(data, toastId);
         } else if (data.status === 202) {
           const paymentUrl = getPaymentGatewayUrl(data.data?.payment_url, errorAnalytics);
           trackGatewayInitiated(data, paymentAttempt.current, false);
+          toast.loading("لینک درگاه پرداخت آماده شد", {
+            id: toastId,
+            description: "در حال انتقال خودکار به درگاه پرداخت…",
+            dismissible: false,
+          });
           window.location.assign(paymentUrl);
           isRedirecting = true;
         } else {
           logAnalyticsError(errorAnalytics, "invalid_response");
-          toast.error(paymentError, { id: toastId });
+          toast.error(paymentError, errorToastOptions);
         }
       } catch (error) {
         if (error instanceof UnauthorizedError) {
           toast.dismiss(toastId);
         } else {
-          toast.error(paymentError, { id: toastId });
+          toast.error(paymentError, errorToastOptions);
         }
       } finally {
         if (!isRedirecting) {

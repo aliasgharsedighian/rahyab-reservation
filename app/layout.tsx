@@ -78,20 +78,7 @@ export default async function RootLayout({
           <PwaRegistration />
           <ReduxProvider>
             <BaasAnalytics />
-            <Toaster
-              position="top-center"
-              toastOptions={{
-                className: "text-foreground",
-                // unstyled: true,
-                classNames: {
-                  loading:
-                    "bg-[#F8F8F8] border-[#F8F8F8] [&_svg]:text-[#F8F8F8] dark:bg-zinc-800 dark:border-zinc-800",
-                  error: "bg-red-400 border-red-400 [&_svg]:text-red-200",
-                  success:
-                    "bg-green-200 border-green-400 [&_svg]:text-green-400",
-                },
-              }}
-            />
+            <Toaster position="top-center" />
             <SiteSettingsProvider settings={settings}>
               {children}
             </SiteSettingsProvider>
