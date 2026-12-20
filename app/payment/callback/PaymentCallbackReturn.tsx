@@ -4,14 +4,14 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { ArrowLeftIcon, SmartphoneIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { PaymentOccurrence } from "@/lib/analytics";
+import type { GatewayResultOccurrence } from "@/lib/analytics";
 import { trackGatewayResult } from "@/lib/payment-analytics";
 
 interface PaymentCallbackReturnProps {
   source: "web" | "app";
   returnPath: string;
   appIntent?: string;
-  event?: PaymentOccurrence;
+  event?: GatewayResultOccurrence;
   className: string;
 }
 

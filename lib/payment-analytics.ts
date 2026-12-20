@@ -1,4 +1,4 @@
-import { initializeAnalytics, logPaymentEvent, type PaymentEventName, type PaymentOccurrence } from "./analytics";
+import { logGatewayResultEvent, logPaymentEvent, type GatewayResultOccurrence, type PaymentEventName, type PaymentOccurrence } from "./analytics";
 import { createAnalyticsId } from "./analytics-errors";
 import { getAnalyticsIdentity } from "./auth-analytics";
 
@@ -122,7 +122,7 @@ export function createGatewayResultOccurrence(
   identity: PaymentAttempt["identity"],
   eventId: string,
   eventTime: string,
-): PaymentOccurrence | undefined {
+): GatewayResultOccurrence | undefined {
   const transactionId = referenceId(result.transaction_id);
   const orderId = referenceId(result.order_id);
   const amount = amountProperties(result.amount ?? undefined);
@@ -146,8 +146,7 @@ export function createGatewayResultOccurrence(
     event_name: eventName,
     event_id: eventId,
     event_time: eventTime,
-    source: "backend",
-    platform: result.source === "app" ? "mobile" : "web",
+    callbackSource: result.source,
     ...(identity.user_id ? { user_id: identity.user_id } : {}),
     ...(identity.session_id ? { session_id: identity.session_id } : {}),
     ...(result.type === "order" && orderId !== undefined ? { order_id: orderId } : {}),
@@ -161,14 +160,13 @@ export function createGatewayResultOccurrence(
   };
 }
 
-export async function trackGatewayResult(event: PaymentOccurrence) {
+export async function trackGatewayResult(event: GatewayResultOccurrence) {
   if (!process.env.NEXT_PUBLIC_BAAS_API_KEY) return;
   const key = `gateway-result:${event.event_id}`;
   if (reportingGatewayResults.has(key) || reported.has(key) || savedPaymentEvents().includes(key)) return;
   reportingGatewayResults.add(key);
   try {
-    await initializeAnalytics();
-    if (await logPaymentEvent(event)) rememberPaymentEvent(key, savedPaymentEvents());
+    if (await logGatewayResultEvent(event)) rememberPaymentEvent(key, savedPaymentEvents());
   } catch {
     console.warn("Analytics could not record the gateway payment result.");
   } finally {

@@ -1110,7 +1110,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Payment result with type wallet|order, source web|app, optional session_id, user_id, amount and transaction_id",
+                        "description": "Payment result with type wallet|order, source web|app, optional session_id, user_id, amount, transaction_id and order_id when the payment is an order",
                         "content": {
                             "application/json": {
                                 "schema": {},
