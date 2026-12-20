@@ -9,12 +9,14 @@ import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { toast } from "sonner";
-import { Building2Icon, CameraIcon, IdCardIcon, KeyRoundIcon, LayersIcon, Loader2, MailIcon, PhoneCallIcon, ShieldCheckIcon } from "lucide-react";
+import { Building2Icon, CameraIcon, IdCardIcon, KeyRoundIcon, LayersIcon, Loader2, LogOutIcon, MailIcon, PhoneCallIcon, ShieldCheckIcon } from "lucide-react";
 import IntrestProfile from "./IntrestProfile";
+import { useLogout } from "../../context/LogoutContext";
 import type { FoodPreferences, Profile, ProfileFormValues, ProfileMutationResponse, ProfileResponse } from "../types";
 
 export default function ProfileForm({ profile, foodPreferences }: { profile: Profile; foodPreferences: FoodPreferences[] }) {
   const dispatch = useDispatch();
+  const requestLogout = useLogout();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const uploadInProgress = useRef(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -103,7 +105,7 @@ export default function ProfileForm({ profile, foodPreferences }: { profile: Pro
   return (
     <div className="@container/profile-form min-w-0 space-y-4" dir="rtl">
       <section aria-labelledby="profile-name" className="min-w-0 overflow-hidden rounded-2xl border bg-card">
-        <div className="flex min-w-0 items-center gap-4 border-b bg-linear-to-l from-(--light-green) to-card p-4 sm:gap-5 sm:p-6">
+        <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-4 border-b bg-linear-to-l from-(--light-green) to-card p-4 sm:gap-5 sm:p-6 @min-[36rem]/profile-form:grid-cols-[auto_minmax(0,1fr)_auto]">
           <button
             type="button"
             aria-label="تغییر تصویر پروفایل"
@@ -122,6 +124,11 @@ export default function ProfileForm({ profile, foodPreferences }: { profile: Pro
           </button>
           <input ref={fileInputRef} type="file" accept="image/*" className="hidden" aria-label="فایل تصویر پروفایل" onChange={handleAvatarChange} />
           <h2 id="profile-name" className="min-w-0 text-lg font-bold leading-relaxed wrap-anywhere sm:text-2xl">{profile.name} {profile.family}</h2>
+          <Button type="button" variant="outline" aria-haspopup="dialog" onClick={(event) => requestLogout(event.currentTarget)}
+            className="col-span-full h-11 w-full gap-2 rounded-xl border-red-200 bg-red-50 px-4 text-red-700 hover:border-red-300 hover:bg-red-100 hover:text-red-800 focus-visible:ring-red-500/30 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300 dark:hover:border-red-500/50 dark:hover:bg-red-500/20 dark:hover:text-red-200 @min-[36rem]/profile-form:col-span-1 @min-[36rem]/profile-form:w-auto">
+            <LogOutIcon className="size-4" aria-hidden="true" />
+            خروج از حساب کاربری
+          </Button>
         </div>
         <dl className="grid gap-4 px-4 py-5 @min-[24rem]/profile-form:grid-cols-2 @min-[38rem]/profile-form:grid-cols-3 sm:px-6">
           {accountFields.map(([label, value, Icon, dir]) => (
