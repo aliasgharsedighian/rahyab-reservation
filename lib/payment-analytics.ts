@@ -8,6 +8,14 @@ export interface PaymentAttempt {
   identity: ReturnType<typeof getAnalyticsIdentity>;
 }
 
+export function getGatewayPaymentSessionId(): string | null {
+  try {
+    return window.sessionStorage.getItem("mbaas:analytics:session_id") || null;
+  } catch {
+    return null;
+  }
+}
+
 const deduplicationKey = "foodnix.analytics.payment-events";
 const reported = new Set<string>();
 const reportingGatewayResults = new Set<string>();
@@ -110,6 +118,8 @@ export interface GatewayPaymentResult {
   success: boolean;
   type: "wallet" | "order";
   source: "web" | "app";
+  user_id?: string | number | null;
+  session_id?: string | null;
   transaction_id?: number | string | null;
   order_id?: number | string | null;
   amount?: number | null;
@@ -119,7 +129,6 @@ export interface GatewayPaymentResult {
 
 export function createGatewayResultOccurrence(
   result: GatewayPaymentResult,
-  identity: PaymentAttempt["identity"],
   eventId: string,
   eventTime: string,
 ): GatewayResultOccurrence | undefined {
@@ -142,13 +151,14 @@ export function createGatewayResultOccurrence(
   if (eventName === "wallet_topup_succeeded" && (amount.amount === undefined || amount.amount <= 0)) return;
 
   const failureReason = result.success ? undefined : referenceId(result.failure_reason_code);
+  const userId = typeof result.user_id === "number" ? String(result.user_id) : result.user_id;
   return {
     event_name: eventName,
     event_id: eventId,
     event_time: eventTime,
     callbackSource: result.source,
-    ...(identity.user_id ? { user_id: identity.user_id } : {}),
-    ...(identity.session_id ? { session_id: identity.session_id } : {}),
+    ...(userId ? { user_id: userId } : {}),
+    ...(result.session_id ? { session_id: result.session_id } : {}),
     ...(result.type === "order" && orderId !== undefined ? { order_id: orderId } : {}),
     properties: {
       transaction_id: transactionId,

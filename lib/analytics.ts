@@ -313,13 +313,8 @@ export async function logGatewayResultEvent(event: GatewayResultOccurrence) {
     if (callbackSource === "app") {
       return await sendMobilePaymentResult({ ...parameters, platform: "mobile" });
     }
-    if (!canTrack()) return false;
-    if (event.user_id) {
-      return await sendWebPaymentResult({ ...parameters, platform: "web" });
-    }
-    await initializeAnalytics();
-    if (!canTrack() || !analytics) return false;
-    return await enqueueEvent([event.event_name, { ...parameters, platform: "web" }]);
+    if (!process.env.NEXT_PUBLIC_BAAS_API_KEY) return false;
+    return await sendWebPaymentResult({ ...parameters, platform: "web" });
   } catch {
     console.warn("Analytics could not record the gateway payment result.");
     return false;

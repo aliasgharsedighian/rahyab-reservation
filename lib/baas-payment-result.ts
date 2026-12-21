@@ -1,35 +1,38 @@
 import type { AnalyticsCollectRequest, AnalyticsCollectResponse, AnalyticsParams } from "baas-web-sdk/analytics";
 import type { BrowserStorage, DeviceRegisterResponse } from "baas-web-sdk/core";
 import type { GatewayResultOccurrence } from "./analytics";
-import { createAnalyticsId } from "./analytics-errors";
 import { initializeBaasCore } from "./baas-core";
 
 type PaymentResultParameters = AnalyticsParams & {
   event_id: string;
   event_name: GatewayResultOccurrence["event_name"];
+  event_time: string;
   app_version: string;
   platform: "web" | "mobile";
   source: "backend";
 };
+
+// The callback API may omit identity and session fields. Keep them optional
+// in this direct collection request rather than inventing a browser session.
+type PaymentCollectRequest = Omit<AnalyticsCollectRequest, "session_id"> & { session_id?: string };
 
 // The web SDK uses shared installation keys and a single IndexedDB event queue.
 // The mobile application must have an independent installation and upload.
 const gatewayUrl = "https://gateway.baas.gov.ir";
 const analyticsUrl = "https://analytics.baas.gov.ir";
 let mobileTransport: ReturnType<typeof createMobileTransport> | undefined;
-let webTransportSessionId: string | undefined;
 
-function createPaymentCollectRequest(params: PaymentResultParameters, sessionId: string, sdkVersion: string): AnalyticsCollectRequest {
+function createPaymentCollectRequest(params: PaymentResultParameters, sdkVersion: string): PaymentCollectRequest {
   return {
     platform: "WEB",
     app_version: params.app_version,
     sdk_version: sdkVersion,
-    session_id: sessionId,
+    ...(typeof params.session_id === "string" && params.session_id ? { session_id: params.session_id } : {}),
     ...(typeof params.user_id === "string" && params.user_id ? { user_id: params.user_id } : {}),
     events: [{
       event_name: params.event_name,
       event_id: params.event_id,
-      event_timestamp: Date.now(),
+      event_timestamp: Date.parse(params.event_time),
       event_params: params,
     }],
   };
@@ -38,7 +41,6 @@ function createPaymentCollectRequest(params: PaymentResultParameters, sessionId:
 async function createMobileTransport(apiKey: string) {
   const { BrowserStorage, FetchHttpClient, HttpError } = await import("baas-web-sdk/core");
   const http = new FetchHttpClient();
-  const transportSessionId = createAnalyticsId();
   let storage: BrowserStorage | undefined;
   let token: string | null = null;
   let expiresAt: number | null = null;
@@ -89,7 +91,7 @@ async function createMobileTransport(apiKey: string) {
     return registering;
   }
 
-  function collect(body: AnalyticsCollectRequest, installationToken: string) {
+  function collect(body: PaymentCollectRequest, installationToken: string) {
     return http.request<AnalyticsCollectResponse>({
       method: "POST",
       url: `${analyticsUrl}/api/v1/analytics/collect`,
@@ -99,7 +101,7 @@ async function createMobileTransport(apiKey: string) {
   }
 
   return async (params: PaymentResultParameters & { platform: "mobile" }) => {
-    const body = createPaymentCollectRequest(params, transportSessionId, "1.0.0");
+    const body = createPaymentCollectRequest(params, "1.0.0");
 
     const installationToken = await getToken();
     let response: AnalyticsCollectResponse;
@@ -127,8 +129,7 @@ export async function sendMobilePaymentResult(params: PaymentResultParameters & 
 
 export async function sendWebPaymentResult(params: PaymentResultParameters & { platform: "web" }) {
   const [core, { HttpError }] = await Promise.all([initializeBaasCore(), import("baas-web-sdk/core")]);
-  webTransportSessionId ??= createAnalyticsId();
-  const body = createPaymentCollectRequest(params, webTransportSessionId, core.SDK_VERSION);
+  const body = createPaymentCollectRequest(params, core.SDK_VERSION);
 
   // The payer is attached to this batch only. Changing the SDK's identity would
   // also attribute any pending web events to the payer.
