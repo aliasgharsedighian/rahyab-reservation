@@ -83,9 +83,11 @@ test('analytics uses the profile ID and clears it after an in-flight identity re
 test('only app callback results use an isolated mobile BaaS installation', async () => {
   const env = { NEXT_PUBLIC_BAAS_API_KEY: 'test-web-key', NEXT_PUBLIC_BAAS_API_KEY_MOBILE_APPLICATION: 'test-mobile-key' };
   const window = { location: { pathname: '/dashboard/reserve' } };
+  const navigator = { userAgent: 'Android', language: 'fa', standalone: false };
   const requests = [];
   const webRequests = [];
   const webEvents = [];
+  const identityUpdates = [];
   const tokens = new Map([['mbaas', { token: 'web-installation-token', expiresAt: Date.now() + 60_000 }]]);
   let webInitializations = 0;
   const analytics = loadModule('lib/analytics.ts', {
@@ -104,6 +106,8 @@ test('only app callback results use an isolated mobile BaaS installation', async
       setAutomaticCollection() {}
       async logEvent(name, params) { webEvents.push({ name, params }); }
       async flush() {}
+      async setUserId(id) { identityUpdates.push(id); return { success: true }; }
+      async clearUserId() { identityUpdates.push(null); return { success: true }; }
     } },
     'baas-web-sdk/core': {
       BrowserStorage: class {
@@ -122,7 +126,7 @@ test('only app callback results use an isolated mobile BaaS installation', async
         }
       },
     },
-  }, { window, crypto, TextEncoder, navigator: { userAgent: 'Android', language: 'fa' }, process: { env } });
+  }, { window, crypto, TextEncoder, navigator, process: { env } });
 
   const event = {
     event_name: 'payment_succeeded', event_id: 'payment-1', event_time: new Date().toISOString(),
@@ -132,10 +136,13 @@ test('only app callback results use an isolated mobile BaaS installation', async
   assert.equal(await analytics.logGatewayResultEvent(event), false);
   assert.equal(requests.length, 0);
 
+  await analytics.syncAnalyticsUserId('usr_previous_browser_user');
   window.location.pathname = '/payment/callback';
   assert.equal(await analytics.logGatewayResultEvent({ ...event, callbackSource: 'web' }), true);
-  assert.equal(webInitializations, 1);
-  assert.equal(webEvents[0].params.platform, 'web');
+  assert.equal(webInitializations, 2);
+  assert.equal(webRequests[0].body.events[0].event_params.platform, 'web');
+  assert.equal(webRequests[0].body.user_id, undefined);
+  assert.equal(webRequests[0].body.events[0].event_params.session_id, 'mobile-session');
   assert.equal(requests.length, 0);
 
   assert.equal(await analytics.logGatewayResultEvent(event), true);
@@ -145,30 +152,31 @@ test('only app callback results use an isolated mobile BaaS installation', async
   assert.equal(requests[1].body.events[0].event_params.session_id, 'mobile-session');
   assert.ok(requests[1].body.session_id);
   assert.equal(requests[1].body.user_id, undefined);
-  assert.equal(webEvents.length, 1);
+  assert.equal(webEvents.length, 0);
   assert.equal(tokens.get('mbaas').token, 'web-installation-token');
   assert.ok([...tokens.keys()].some(key => key.startsWith('foodnix:baas:mobile-callback:')));
 
   delete env.NEXT_PUBLIC_BAAS_API_KEY_MOBILE_APPLICATION;
   assert.equal(await analytics.logGatewayResultEvent(event), false);
   assert.equal(requests.length, 2);
-  assert.equal(webEvents.length, 1);
+  assert.equal(webEvents.length, 0);
 
   env.NEXT_PUBLIC_BAAS_API_KEY_MOBILE_APPLICATION = 'test-mobile-key';
   delete env.NEXT_PUBLIC_BAAS_API_KEY;
   assert.equal(await analytics.logGatewayResultEvent({ ...event, event_id: 'payment-2' }), true);
   assert.equal(requests.length, 3);
-  assert.equal(webEvents.length, 1);
+  assert.equal(webEvents.length, 0);
 
   env.NEXT_PUBLIC_BAAS_API_KEY = 'test-web-key';
   const payer = { ...event, event_id: 'payment-3', user_id: 'usr_12345678' };
   assert.equal(await analytics.logGatewayResultEvent({ ...payer, callbackSource: 'web' }), true);
-  assert.equal(webRequests.length, 1);
-  assert.equal(webRequests[0].headers.Authorization, 'Bearer web-installation-token');
-  assert.equal(webRequests[0].body.user_id, payer.user_id);
-  assert.equal(webRequests[0].body.events[0].event_params.user_id, payer.user_id);
-  assert.equal(webRequests[0].body.events[0].event_params.platform, 'web');
-  assert.equal(webEvents.length, 1);
+  assert.equal(webRequests.length, 2);
+  assert.equal(webRequests.at(-1).headers.Authorization, 'Bearer web-installation-token');
+  assert.equal(webRequests.at(-1).body.user_id, payer.user_id);
+  assert.equal(webRequests.at(-1).body.events[0].event_params.user_id, payer.user_id);
+  assert.equal(webRequests.at(-1).body.events[0].event_params.platform, 'web');
+  assert.equal(webRequests.at(-1).body.events[0].event_params.session_id, payer.session_id);
+  assert.equal(webEvents.length, 0);
 
   assert.equal(await analytics.logGatewayResultEvent(payer), true);
   assert.equal(requests[3].body.user_id, payer.user_id);
@@ -179,10 +187,29 @@ test('only app callback results use an isolated mobile BaaS installation', async
   assert.equal(await analytics.logGatewayResultEvent({ ...event, event_id: 'payment-4' }), true);
   assert.equal(requests[4].body.user_id, undefined);
   assert.equal(await analytics.logGatewayResultEvent({ ...event, callbackSource: 'web', event_id: 'payment-5' }), true);
-  assert.equal(webEvents.at(-1).params.user_id, undefined);
+  assert.equal(webRequests.at(-1).body.user_id, undefined);
+  assert.equal(webRequests.at(-1).body.events[0].event_params.user_id, undefined);
   analytics.logPaymentEvent({ event_name: 'wallet_viewed', event_id: 'view-1', event_time: event.event_time, properties: {} });
   await new Promise(setImmediate);
   assert.equal(webEvents.at(-1).params.user_id, undefined);
+  assert.deepEqual(identityUpdates, ['usr_previous_browser_user']);
+
+  // An installed PWA initiates a web payment on both Android and iOS.
+  const mobileRequestCount = requests.length;
+  for (const ios of [false, true]) {
+    navigator.userAgent = ios ? 'iPhone' : 'Android';
+    navigator.standalone = ios;
+    window.matchMedia = query => ({ matches: !ios && query === '(display-mode: standalone)' });
+    assert.equal(await analytics.logGatewayResultEvent({ ...payer, callbackSource: 'web', event_id: `pwa-${ios}` }), true);
+    assert.equal(webRequests.at(-1).headers.Authorization, 'Bearer web-installation-token');
+    assert.equal(webRequests.at(-1).body.events[0].event_params.platform, 'web');
+    assert.equal(webRequests.at(-1).body.user_id, payer.user_id);
+    assert.equal(webRequests.at(-1).body.events[0].event_params.session_id, payer.session_id);
+    assert.equal(await analytics.logGatewayResultEvent({ ...event, callbackSource: 'web', event_id: `pwa-anonymous-${ios}` }), true);
+    assert.equal(webRequests.at(-1).body.events[0].event_params.platform, 'web');
+    assert.equal(webRequests.at(-1).body.user_id, undefined);
+  }
+  assert.equal(requests.length, mobileRequestCount);
 });
 
 for (const outcome of ['success', 'failure', 'logout']) {
