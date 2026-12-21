@@ -80,9 +80,46 @@ test('analytics uses the profile ID and clears it after an in-flight identity re
   assert.deepEqual(calls, [['set', '86'], ['clear']]);
 });
 
+test('payment initiation reads the SDK session and callback events snapshot backend identity', () => {
+  const sessionValues = new Map([
+    ['mbaas:analytics:session_id', 'gateway-sdk-session'],
+    ['foodnix.analytics.session', 'unrelated-web-session'],
+  ]);
+  const window = { sessionStorage: { getItem: key => sessionValues.get(key) ?? null } };
+  const { getGatewayPaymentSessionId, createGatewayResultOccurrence } = loadModule('lib/payment-analytics.ts', {
+    './analytics': {},
+    './auth-analytics': { getAnalyticsIdentity: () => { throw new Error('Callback must not read the login identity'); } },
+  }, { window });
+  assert.equal(getGatewayPaymentSessionId(), 'gateway-sdk-session');
+  sessionValues.delete('mbaas:analytics:session_id');
+  assert.equal(getGatewayPaymentSessionId(), null);
+  window.sessionStorage = { getItem() { throw new Error('storage blocked'); } };
+  assert.equal(getGatewayPaymentSessionId(), null);
+
+  const data = {
+    success: false, type: 'order', source: 'web', user_id: '42',
+    session_id: 'ses_45e6e093-1df7-44c7-a86f-1758542994fb',
+    order_id: '26160', transaction_id: '876', amount: 4150000,
+  };
+  const event = createGatewayResultOccurrence(data, 'event-id', '2026-12-21T05:31:22.618Z');
+  data.user_id = 'different-user';
+  data.session_id = 'different-session';
+  assert.equal(event.event_name, 'payment_failed');
+  assert.equal(event.user_id, '42');
+  assert.equal(event.session_id, 'ses_45e6e093-1df7-44c7-a86f-1758542994fb');
+  assert.equal(event.order_id, '26160');
+  assert.equal(event.properties.transaction_id, '876');
+  assert.equal(event.properties.amount, 4150000);
+  const anonymous = createGatewayResultOccurrence({ ...data, user_id: null, session_id: null }, 'event-2', event.event_time);
+  assert.equal(anonymous.user_id, undefined);
+  assert.equal(anonymous.session_id, undefined);
+  const numericUser = createGatewayResultOccurrence({ ...data, user_id: 42 }, 'event-3', event.event_time);
+  assert.equal(numericUser.user_id, '42');
+});
+
 test('only app callback results use an isolated mobile BaaS installation', async () => {
   const env = { NEXT_PUBLIC_BAAS_API_KEY: 'test-web-key', NEXT_PUBLIC_BAAS_API_KEY_MOBILE_APPLICATION: 'test-mobile-key' };
-  const window = { location: { pathname: '/dashboard/reserve' } };
+  const window = { location: { pathname: '/dashboard/reserve' }, sessionStorage: { getItem: () => 'unrelated-browser-session' } };
   const navigator = { userAgent: 'Android', language: 'fa', standalone: false };
   const requests = [];
   const webRequests = [];
@@ -142,6 +179,7 @@ test('only app callback results use an isolated mobile BaaS installation', async
   assert.equal(webInitializations, 2);
   assert.equal(webRequests[0].body.events[0].event_params.platform, 'web');
   assert.equal(webRequests[0].body.user_id, undefined);
+  assert.equal(webRequests[0].body.session_id, 'mobile-session');
   assert.equal(webRequests[0].body.events[0].event_params.session_id, 'mobile-session');
   assert.equal(requests.length, 0);
 
@@ -150,7 +188,7 @@ test('only app callback results use an isolated mobile BaaS installation', async
   assert.equal(requests[1].headers.Authorization, 'Bearer mobile-installation-token');
   assert.equal(requests[1].body.events[0].event_params.platform, 'mobile');
   assert.equal(requests[1].body.events[0].event_params.session_id, 'mobile-session');
-  assert.ok(requests[1].body.session_id);
+  assert.equal(requests[1].body.session_id, 'mobile-session');
   assert.equal(requests[1].body.user_id, undefined);
   assert.equal(webEvents.length, 0);
   assert.equal(tokens.get('mbaas').token, 'web-installation-token');
@@ -168,7 +206,7 @@ test('only app callback results use an isolated mobile BaaS installation', async
   assert.equal(webEvents.length, 0);
 
   env.NEXT_PUBLIC_BAAS_API_KEY = 'test-web-key';
-  const payer = { ...event, event_id: 'payment-3', user_id: 'usr_12345678' };
+  const payer = { ...event, event_id: 'payment-3', user_id: '42' };
   assert.equal(await analytics.logGatewayResultEvent({ ...payer, callbackSource: 'web' }), true);
   assert.equal(webRequests.length, 2);
   assert.equal(webRequests.at(-1).headers.Authorization, 'Bearer web-installation-token');
@@ -176,11 +214,15 @@ test('only app callback results use an isolated mobile BaaS installation', async
   assert.equal(webRequests.at(-1).body.events[0].event_params.user_id, payer.user_id);
   assert.equal(webRequests.at(-1).body.events[0].event_params.platform, 'web');
   assert.equal(webRequests.at(-1).body.events[0].event_params.session_id, payer.session_id);
+  assert.equal(webRequests.at(-1).body.session_id, payer.session_id);
+  assert.equal(webRequests.at(-1).body.events[0].event_timestamp, Date.parse(payer.event_time));
   assert.equal(webEvents.length, 0);
 
   assert.equal(await analytics.logGatewayResultEvent(payer), true);
   assert.equal(requests[3].body.user_id, payer.user_id);
   assert.equal(requests[3].body.events[0].event_params.user_id, payer.user_id);
+  assert.equal(requests[3].body.session_id, payer.session_id);
+  assert.equal(requests[3].body.events[0].event_params.session_id, payer.session_id);
   assert.equal(requests[3].headers.Authorization, 'Bearer mobile-installation-token');
 
   // An unidentified callback and regular web events must not inherit the payer.
@@ -205,11 +247,22 @@ test('only app callback results use an isolated mobile BaaS installation', async
     assert.equal(webRequests.at(-1).body.events[0].event_params.platform, 'web');
     assert.equal(webRequests.at(-1).body.user_id, payer.user_id);
     assert.equal(webRequests.at(-1).body.events[0].event_params.session_id, payer.session_id);
+    assert.equal(webRequests.at(-1).body.session_id, payer.session_id);
     assert.equal(await analytics.logGatewayResultEvent({ ...event, callbackSource: 'web', event_id: `pwa-anonymous-${ios}` }), true);
     assert.equal(webRequests.at(-1).body.events[0].event_params.platform, 'web');
     assert.equal(webRequests.at(-1).body.user_id, undefined);
   }
   assert.equal(requests.length, mobileRequestCount);
+
+  for (const callbackSource of ['web', 'app']) {
+    const anonymous = { ...payer, callbackSource, user_id: undefined, session_id: undefined };
+    assert.equal(await analytics.logGatewayResultEvent(anonymous), true);
+    const body = (callbackSource === 'web' ? webRequests : requests).at(-1).body;
+    assert.ok(!('user_id' in body));
+    assert.ok(!('session_id' in body));
+    assert.equal(body.events[0].event_params.user_id, undefined);
+    assert.equal(body.events[0].event_params.session_id, undefined);
+  }
 });
 
 for (const outcome of ['success', 'failure', 'logout']) {

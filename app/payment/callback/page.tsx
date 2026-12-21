@@ -6,7 +6,6 @@ import { createHash } from "node:crypto";
 import { CircleAlertIcon, CircleCheckIcon, CircleXIcon, LoaderCircleIcon } from "lucide-react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
-import { getAnalyticsUserId } from "@/lib/analytics-identity";
 import { getApiUrl } from "@/lib/api/url";
 import { createGatewayResultOccurrence } from "@/lib/payment-analytics";
 import { cn } from "@/lib/utils";
@@ -47,12 +46,6 @@ const returnButtonClass = "h-12 w-full rounded-xl bg-(--base-green) font-bold te
 type PaymentResult = z.infer<typeof paymentResultSchema>;
 
 function getCallbackEvent(result: PaymentResult) {
-  const userId = typeof result.user_id === "string" && /^usr_[0-9a-f]{8,32}$/i.test(result.user_id)
-    ? result.user_id
-    : getAnalyticsUserId({ id: result.user_id }) ?? undefined;
-  const sessionId = result.session_id && /^[a-zA-Z0-9_-]{1,100}$/.test(result.session_id)
-    ? result.session_id : undefined;
-
   // The same final transaction/outcome keeps its event ID across callback reloads.
   const hash = createHash("sha256")
     .update(`foodnix:gateway-result:v1:${result.type}:${result.success}:${result.transaction_id}`)
@@ -60,7 +53,8 @@ function getCallbackEvent(result: PaymentResult) {
   const eventId = `${hash.slice(0, 8)}-${hash.slice(8, 12)}-8${hash.slice(13, 16)}-a${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
   const backendTime = result.event_time ? Date.parse(result.event_time) : NaN;
   const eventTime = new Date(Number.isFinite(backendTime) ? backendTime : Date.now()).toISOString();
-  return createGatewayResultOccurrence(result, { user_id: userId, session_id: sessionId }, eventId, eventTime);
+  // Capture the backend result in the event passed to the client callback.
+  return createGatewayResultOccurrence(result, eventId, eventTime);
 }
 
 function PaymentReceipt({ result }: { result: PaymentResult }) {
